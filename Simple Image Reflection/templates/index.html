@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Media Processing Interface</title>
+    <style>
+        :root {
+            --primary-color: #2563eb;
+            --danger-color: #dc2626;
+            --success-color: #16a34a;
+            --border-color: #e5e7eb;
+            --background-color: #f9fafb;
+            --text-color: #1f2937;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            line-height: 1.6;
+            color: var(--text-color);
+            background-color: var(--background-color);
+        }
+
+        .container {
+            display: flex;
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 20px;
+            gap: 20px;
+            height: 100vh;
+        }
+
+        .panel {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            padding: 20px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            max-height: calc(100vh - 40px);
+            overflow-y: auto;
+        }
+
+        .button-group {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+
+        button {
+            padding: 12px 20px;
+            border-radius: 6px;
+            border: none;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            background: var(--primary-color);
+            color: white;
+        }
+
+        button:hover {
+            opacity: 0.9;
+            transform: translateY(-1px);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button.danger {
+            background: var(--danger-color);
+        }
+
+        button.success {
+            background: var(--success-color);
+        }
+
+        #video-container {
+            position: relative;
+            width: 100%;
+            min-height: 300px;
+            background: black;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        #video-feed {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .stop-capture {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: var(--danger-color);
+            color: white;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 24px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+            z-index: 10;
+        }
+
+        .preview-container {
+            flex: 1;
+            overflow-y: auto;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 15px;
+        }
+
+        .preview-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 15px;
+            padding: 10px;
+        }
+
+        .preview-item {
+            position: relative;
+            aspect-ratio: 1;
+            border-radius: 6px;
+            overflow: hidden;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s ease;
+        }
+
+        .preview-item:hover {
+            transform: scale(1.02);
+        }
+
+        .preview-item img, 
+        .preview-item video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .preview-item.video::after {
+            content: "▶";
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 24px;
+            color: white;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 10px;
+            border-radius: 50%;
+        }
+
+        .hover-controls {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+
+        .preview-item:hover .hover-controls {
+            opacity: 1;
+        }
+
+        .hover-controls button {
+            padding: 8px 16px;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 500;
+            margin: 0 4px;
+        }
+
+        .loading {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+            padding: 20px;
+        }
+
+        .loading-spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid var(--border-color);
+            border-top-color: var(--primary-color);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        .controls-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .status-note {
+            padding: 10px;
+            border-radius: 6px;
+            background: #fee2e2;
+            color: var(--danger-color);
+            text-align: center;
+            margin: 10px 0;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .drag-over {
+            border: 2px dashed var(--primary-color);
+            background: var(--background-color);
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                flex-direction: column;
+            }
+            
+            .panel {
+                max-height: none;
+            }
+            
+            .button-group {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="panel left-panel">
+            <div class="button-group">
+                <button id="uploadImages" class="upload-btn">Upload Images</button>
+                <button id="uploadVideos" class="upload-btn">Upload Videos</button>
+                <button id="capture" class="capture-btn">Start Capture</button>
+            </div>
+
+            <div id="video-container" class="hidden">
+                <video id="video-feed" autoplay playsinline></video>
+                <div id="stop-capture" class="stop-capture hidden">×</div>
+            </div>
+
+            <div class="preview-container">
+                <div class="controls-header">
+                    <h3>Input Files</h3>
+                    <button id="clearInput" class="danger">Clear All</button>
+                </div>
+                <div id="preview" class="preview-list"></div>
+            </div>
+        </div>
+
+        <div class="panel right-panel">
+            <div class="controls-header">
+                <h3>Processing Controls</h3>
+                <div>
+                    <button id="processFiles" class="success">Process Files</button>
+                    <button id="cancelProcessing" class="danger hidden">Cancel</button>
+                </div>
+            </div>
+
+            <div id="statusNote" class="status-note hidden"></div>
+
+            <div id="loading" class="loading hidden">
+                <div class="loading-spinner"></div>
+                <div>Processing files...</div>
+            </div>
+
+            <div class="preview-container">
+                <div class="controls-header">
+                    <h3>Processed Files</h3>
+                    <button id="downloadAll">Download All</button>
+                </div>
+                <div id="output" class="preview-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class MediaProcessor {
+            constructor() {
+                this.videoStream = null;
+                this.initializeElements();
+                this.attachEventListeners();
+            }
+
+            initializeElements() {
+                this.elements = {
+                    uploadImages: document.getElementById('uploadImages'),
+                    uploadVideos: document.getElementById('uploadVideos'),
+                    capture: document.getElementById('capture'),
+                    stopCapture: document.getElementById('stop-capture'),
+                    videoContainer: document.getElementById('video-container'),
+                    videoFeed: document.getElementById('video-feed'),
+                    preview: document.getElementById('preview'),
+                    output: document.getElementById('output'),
+                    processFiles: document.getElementById('processFiles'),
+                    cancelProcessing: document.getElementById('cancelProcessing'),
+                    loading: document.getElementById('loading'),
+                    statusNote: document.getElementById('statusNote'),
+                    clearInput: document.getElementById('clearInput'),
+                    downloadAll: document.getElementById('downloadAll')
+                };
+            }
+
+            attachEventListeners() {
+                this.elements.uploadImages.onclick = () => this.handleFileUpload('image');
+                this.elements.uploadVideos.onclick = () => this.handleFileUpload('video');
+                this.elements.capture.onclick = () => this.toggleCapture();
+                this.elements.stopCapture.onclick = () => this.stopCapture();
+                this.elements.processFiles.onclick = () => this.processFiles();
+                this.elements.cancelProcessing.onclick = () => this.cancelProcessing();
+                this.elements.clearInput.onclick = () => this.clearInput();
+                this.elements.downloadAll.onclick = () => this.downloadAll();
+            }
+
+            async handleFileUpload(type) {
+                const input = document.createElement('input');
+                input.type = 'file';
+                input.multiple = true;
+                input.accept = type === 'image' ? 'image/*' : 'video/*';
+                
+                input.onchange = async (e) => {
+                    const formData = new FormData();
+                    for (const file of e.target.files) {
+                        formData.append('files[]', file);
+                    }
+                    try {
+                        const response = await fetch('/upload', {
+                            method: 'POST',
+                            body: formData
+                        });
+                        const data = await response.json();
+                        if (data.status === 'success') {
+                            this.updatePreview(data.files);
+                        } else {
+                            this.showError(data.error);
+                        }
+                    } catch (error) {
+                        this.showError('Upload failed: ' + error.message);
+                    }
+                };
+                input.click();
+            }
+
+            createHoverControls(isInput, filename) {
+                const controls = document.createElement('div');
+                controls.className = 'hover-controls';
+                
+                if (isInput) {
+                    const deleteBtn = document.createElement('button');
+                    deleteBtn.className = 'danger';
+                    deleteBtn.textContent = 'Delete';
+                    deleteBtn.onclick = (e) => {
+                        e.stopPropagation();
+                        this.deleteInputFile(filename);
+                    };
+                    controls.appendChild(deleteBtn);
+                } else {
+                    const downloadBtn = document.createElement('button');
+                    downloadBtn.className = 'success';
+                    downloadBtn.textContent = 'Download';
+                    downloadBtn.onclick = (e) => {
+                        e.stopPropagation();
+                        this.downloadFile(filename);
+                    };
+                    controls.appendChild(downloadBtn);
+                }
+                return controls;
+            }
+
+            async deleteInputFile(filename) {
+                try {
+                    const response = await fetch(`/input/${filename}`, {
+                        method: 'DELETE'
+                    });
+                    if (response.ok) {
+                        const previewItem = this.elements.preview.querySelector(`[data-filename="${filename}"]`);
+                        if (previewItem) {
+                            previewItem.remove();
+                        }
+                    } else {
+                        this.showError('Failed to delete file');
+                    }
+                } catch (error) {
+                    this.showError('Failed to delete file: ' + error.message);
+                }
+            }
+
+            downloadFile(filename) {
+                const link = document.createElement('a');
+                link.href = `/output/${filename}`;
+                link.download = filename;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }
+
+            async toggleCapture() {
+                if (this.elements.capture.textContent === 'Start Capture') {
+                    await this.startCamera();
+                } else {
+                    await this.captureFrame();
+                }
+            }
+
+            async startCamera() {
+                try {
+                    this.videoStream = await navigator.mediaDevices.getUserMedia({
+                        video: { facingMode: 'environment' }
+                    });
+                    this.elements.videoFeed.srcObject = this.videoStream;
+                    this.elements.videoContainer.classList.remove('hidden');
+                    this.elements.stopCapture.classList.remove('hidden');
+                    this.elements.capture.textContent = 'Capture';
+                } catch (error) {
+                    this.showError('Camera access failed: ' + error.message);
+                }
+            }
+
+            async captureFrame() {
+                const canvas = document.createElement('canvas');
+                canvas.width = this.elements.videoFeed.videoWidth;
+                canvas.height = this.elements.videoFeed.videoHeight;
+                canvas.getContext('2d').drawImage(this.elements.videoFeed, 0, 0);
+                
+                try {
+                    const response = await fetch('/capture', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            image: canvas.toDataURL('image/jpeg')
+                        })
+                    });
+                    
+                    const data = await response.json();
+                    if (data.status === 'success') {
+                        this.updatePreview([data.file]);
+                    } else {
+                        this.showError(data.error);
+                    }
+                } catch (error) {
+                    this.showError('Capture failed: ' + error.message);
+                }
+            }
+
+            async stopCapture() {
+                if (this.videoStream) {
+                    this.videoStream.getTracks().forEach(track => track.stop());
+                    this.videoStream = null;
+                }
+                this.elements.videoContainer.classList.add('hidden');
+                this.elements.stopCapture.classList.add('hidden');
+                this.elements.capture.textContent = 'Start Capture';
+                
+                try {
+                    await fetch('/stop-capture', {
+                        method: 'POST'
+                    });
+                } catch (error) {
+                    console.error('Error stopping capture:', error);
+                }
+            }
+
+            async processFiles() {
+                this.elements.processFiles.classList.add('hidden');
+                this.elements.cancelProcessing.classList.remove('hidden');
+                this.elements.loading.classList.remove('hidden');
+                
+                try {
+                    const response = await fetch('/process', {
+                        method: 'POST'
+                    });
+                    
+                    const data = await response.json();
+                    if (data.status === 'success') {
+                        this.updateOutput(data.output_files);
+                    } else {
+                        this.showError(data.error);
+                    }
+                } catch (error) {
+                    this.showError('Processing failed: ' + error.message);
+                } finally {
+                    this.elements.processFiles.classList.remove('hidden');
+                    this.elements.cancelProcessing.classList.add('hidden');
+                    this.elements.loading.classList.add('hidden');
+                }
+            }
+
+            async cancelProcessing() {
+                try {
+                    const response = await fetch('/cancel', {
+                        method: 'POST'
+                    });
+                    const data = await response.json();
+                    if (data.status === 'success') {
+                        this.elements.statusNote.textContent = 'Processing cancelled';
+                        this.elements.statusNote.classList.remove('hidden');
+                        this.elements.processFiles.classList.remove('hidden');
+                        this.elements.cancelProcessing.classList.add('hidden');
+                        this.elements.loading.classList.add('hidden');
+                    }
+                } catch (error) {
+                    this.showError('Failed to cancel processing: ' + error.message);
+                }
+            }
+
+            clearInput() {
+                this.elements.preview.innerHTML = '';
+                this.elements.statusNote.classList.add('hidden');
+            }
+
+            downloadAll() {
+                const outputs = this.elements.output.querySelectorAll('.preview-item');
+                outputs.forEach(output => {
+                    const mediaElement = output.querySelector('img, video');
+                    if (mediaElement) {
+                        const filename = mediaElement.src.split('/').pop();
+                        this.downloadFile(filename);
+                    }
+                });
+            }
+
+            updatePreview(files) {
+                files.forEach(file => {
+                    const div = document.createElement('div');
+                    div.className = `preview-item ${file.type}`;
+                    div.setAttribute('data-filename', file.filename);
+                    
+                    if (file.type === 'video') {
+                        const video = document.createElement('video');
+                        video.src = `/input/${file.filename}`;
+                        video.controls = true;
+                        div.appendChild(video);
+                    } else {
+                        const img = document.createElement('img');
+                        img.src = `/input/${file.filename}`;
+                        div.appendChild(img);
+                    }
+                    
+                    div.appendChild(this.createHoverControls(true, file.filename));
+                    this.elements.preview.appendChild(div);
+                });
+            }
+
+            updateOutput(files) {
+                this.elements.output.innerHTML = '';
+                files.forEach(file => {
+                    const div = document.createElement('div');
+                    div.className = `preview-item ${file.type}`;
+                    div.setAttribute('data-filename', file.filename);
+                    
+                    if (file.type === 'video') {
+                        const video = document.createElement('video');
+                        video.src = `/output/${file.filename}`;
+                        video.controls = true;
+                        div.appendChild(video);
+                    } else {
+                        const img = document.createElement('img');
+                        img.src = `/output/${file.filename}`;
+                        div.appendChild(img);
+                    }
+                    
+                    div.appendChild(this.createHoverControls(false, file.filename));
+                    this.elements.output.appendChild(div);
+                });
+            }
+
+            showError(message) {
+                this.elements.statusNote.textContent = message;
+                this.elements.statusNote.classList.remove('hidden');
+                setTimeout(() => {
+                    this.elements.statusNote.classList.add('hidden');
+                }, 5000);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const processor = new MediaProcessor();
+
+            const dropZones = [document.getElementById('preview')];
+            
+            dropZones.forEach(zone => {
+                zone.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    zone.classList.add('drag-over');
+                });
+
+                zone.addEventListener('dragleave', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    zone.classList.remove('drag-over');
+                });
+
+                zone.addEventListener('drop', async (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    zone.classList.remove('drag-over');
+
+                    const files = Array.from(e.dataTransfer.files);
+                    if (files.length > 0) {
+                        const formData = new FormData();
+                        files.forEach(file => formData.append('files[]', file));
+
+                        try {
+                            const response = await fetch('/upload', {
+                                method: 'POST',
+                                body: formData
+                            });
+                            
+                            const data = await response.json();
+                            if (data.status === 'success') {
+                                processor.updatePreview(data.files);
+                            } else {
+                                processor.showError(data.error);
+                            }
+                        } catch (error) {
+                            processor.showError('Upload failed: ' + error.message);
+                        }
+                    }
+                });
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (e.code === 'Escape' && !processor.elements.stopCapture.classList.contains('hidden')) {
+                    processor.stopCapture();
+                }
+                
+                if (e.ctrlKey || e.metaKey) {
+                    switch(e.code) {
+                        case 'KeyU':
+                            e.preventDefault();
+                            processor.handleFileUpload('image');
+                            break;
+                        case 'KeyP':
+                            e.preventDefault();
+                            processor.processFiles();
+                            break;
+                        case 'KeyC':
+                            e.preventDefault();
+                            if (!processor.elements.loading.classList.contains('hidden')) {
+                                processor.cancelProcessing();
+                            }
+                            break;
+                    }
+                }
+            });
+
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden && processor.videoStream) {
+                    processor.stopCapture();
+                }
+            });
+
+            let resizeTimeout;
+            window.addEventListener('resize', () => {
+                clearTimeout(resizeTimeout);
+                resizeTimeout = setTimeout(() => {
+                    if (processor.videoStream) {
+                        const videoContainer = processor.elements.videoContainer;
+                        const aspectRatio = processor.elements.videoFeed.videoWidth / processor.elements.videoFeed.videoHeight;
+                        videoContainer.style.height = videoContainer.offsetWidth / aspectRatio + 'px';
+                    }
+                }, 200);
+            });
+
+            window.addEventListener('beforeunload', () => {
+                if (processor.videoStream) {
+                    processor.stopCapture();
+                }
+            });
+        });
+    </script>
+</body>
+</html>
